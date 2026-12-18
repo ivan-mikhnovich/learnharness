@@ -331,11 +331,16 @@ function AccountDialog({ children, onClose, busy }: { children: React.ReactNode;
 export function ChatGPTConnection({ labelClassName }: { setup?: boolean; labelClassName?: string } = {}) {
 	const ui = useContext(Context);
 	const active = ui.status.accounts.find((a) => a.id === ui.status.activeId && a.connected);
-	const accounts = ui.status.accounts.filter((a) => a.connected);
+	const disabled = !ui.status.available || ui.busy || ui.status.pending;
+	const options: { value: string; label: string; disabled?: boolean }[] = [];
+	for (const account of ui.status.accounts) {
+		if (account.connected) options.push({ value: account.id, label: account.email || "ChatGPT account" });
+	}
+	// ThinSelect otherwise displays the first account as if it were already active.
+	if (!active && options.length) options.unshift({ value: "", label: "Choose account…", disabled: true });
 	return <div className="flex flex-col gap-2" data-testid="chatgpt-connection">
-		<ConnectionRow label="ChatGPT" labelClassName={labelClassName} actionTestid={active ? undefined : "chatgpt-login"} action={active ? "Manage…" : "Connect"} disabled={!ui.status.available || ui.busy || ui.status.pending} onAction={() => active ? ui.manage(active.id) : ui.connect()}>
-			{active && <ThinSelect ariaLabel="ChatGPT account" value={active.id} disabled={ui.busy || ui.status.pending} onChange={ui.select}
-				options={accounts.map(a => ({ value: a.id, label: a.email || "ChatGPT account" }))} />}
+		<ConnectionRow label="ChatGPT" labelClassName={labelClassName} actionTestid={active ? undefined : "chatgpt-login"} action={active ? "Manage…" : "Connect"} disabled={disabled} onAction={() => active ? ui.manage(active.id) : ui.connect()}>
+			{options.length > 0 && <ThinSelect ariaLabel="ChatGPT account" value={active?.id ?? ""} disabled={disabled} onChange={ui.select} options={options} />}
 		</ConnectionRow>
 		{ui.inlineError && <p role="alert" className="text-xs text-error">{ui.inlineError}</p>}
 		{ui.warning && <div role="alert" data-testid="chatgpt-revocation-warning" className="rounded-sm border border-border px-3 py-2 text-xs text-muted-foreground">{ui.warning}<button type="button" className="ml-2 cursor-pointer underline underline-offset-2" onClick={ui.dismissWarning}>Dismiss</button></div>}

@@ -340,6 +340,27 @@ test("missing eligibility remains compatible but never implies authorization rec
   assert(!button("Sign in again")); assert.equal(document.querySelector('[role="alert"]')?.textContent, "The ChatGPT connection could not be changed. Try again.");
  }
 });
+test("a remaining ChatGPT account can be selected explicitly after the active session expires", async () => {
+ const initial = connected(false);
+ const other = account("other", "other@example.invalid");
+ initial.accounts = [account(), other];
+ const f = fixture(initial);
+ await mount();
+ await act(async () => f.push({ ...disconnected(false), accounts: [account("private-registration-id", "learner@example.invalid", false), other] }));
+ const trigger = accountDropdown("ChatGPT account");
+ assert(trigger.textContent?.includes("Choose account…"));
+ assert(byTest("chatgpt-login"));
+ await click(trigger);
+ const choices = dropdownMenu(trigger).querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)');
+ assert.deepEqual([...choices].map(option => option.firstElementChild?.textContent), [other.email]);
+ assert.deepEqual(f.calls.select, []);
+ await click(choices[0]!);
+ assert.deepEqual(f.calls.select, ["other"]);
+ assert.deepEqual(f.calls.login, []);
+ assert.equal(f.status.allowBackgroundUse, false);
+ assert(accountDropdown("ChatGPT account").textContent?.includes(other.email));
+ assert(button("Manage…"));
+});
 test("connected setup row retains the email dropdown before muted Manage", async () => {
  fixture(connected()); await mount(<ChatGPTConnection setup />);
  const row = byTest("chatgpt-connection").firstElementChild!; assert.equal(row.children[1], accountDropdown("ChatGPT account")); assert.equal(row.children[2]!.textContent, "Manage…"); assert.match(row.children[2]!.className, /text-muted-foreground/);
@@ -376,6 +397,9 @@ test("confirmed disconnect preserves identity/pending content until outcome, pre
  await act(async () => done.resolve(final));
  assert(!document.querySelector('[data-testid="chatgpt-account-dialog"]')); assert(byTest("chatgpt-login")); assert.equal(f.status.activeId, null);
  assert.equal(f.status.allowBackgroundUse, false); assert.equal(f.calls.logout, 0);
+ assert.deepEqual(f.calls.select, []);
+ await selectAccount("ChatGPT account", "other");
+ assert.deepEqual(f.calls.select, ["other"]);
 });
 
 test("signed-out legacy accounts remain manageable/forgettable without pretending selection is a usable connection", async () => {
